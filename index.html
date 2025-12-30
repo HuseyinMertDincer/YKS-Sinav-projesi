@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>YKS Pro Analiz v7 - Tam Sürüm</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root {
+            --primary: #1e3c72;
+            --secondary: #2a5298;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f39c12; /* Turuncu */
+            --info: #3498db;
+            --bg: #f5f7fa;
+        }
+
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #333; min-height: 100vh; }
+        .exam-container { max-width: 850px; margin: 30px auto; background: #fff; border-radius: 20px; padding: 30px; box-shadow: 0 15px 35px rgba(0,0,0,0.4); position: relative; width: 92%; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .title { font-size: 26px; font-weight: 800; color: var(--primary); letter-spacing: -1px; }
+        .timer { font-size: 20px; font-weight: bold; color: var(--danger); background: #fff0f0; padding: 10px 20px; border-radius: 50px; border: 2px solid #ffcccc; }
+        
+        .progress-bar { width: 100%; height: 8px; background: #eee; border-radius: 10px; margin-bottom: 30px; overflow: hidden; }
+        .progress { height: 100%; width: 0%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: 0.5s ease; }
+
+        .question { font-size: 20px; line-height: 1.6; margin-bottom: 20px; font-weight: 600; color: #2c3e50; }
+        .q-media { width: 100%; border-radius: 12px; margin: 15px 0; border: 1px solid #eee; }
+        
+        .options label { display: block; background: #f8f9fa; padding: 18px; border-radius: 12px; margin-bottom: 12px; cursor: pointer; transition: 0.2s; border: 2px solid transparent; position: relative; }
+        
+        /* Seçenek Analiz Renkleri */
+        label.correct-opt { background: #e8f8f0 !important; border-color: var(--success) !important; color: #1e8449; font-weight: bold; }
+        label.wrong-opt { background: #fdedec !important; border-color: var(--danger) !important; color: #a93226; }
+        label.correct-opt::after { content: "✓ DOĞRU"; position: absolute; right: 20px; font-size: 12px; }
+
+        .explanation-box { padding: 20px; border-radius: 15px; margin-top: 20px; display: none; background: #f0f7ff; border-left: 8px solid var(--info); line-height: 1.6; }
+
+        /* Navigasyon Butonları (Senin İstediğin Sistem) */
+        .question-numbers { margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; border-top: 1px solid #eee; padding-top: 20px; }
+        .question-numbers button { width: 42px; height: 48px; border-radius: 8px; border: 1px solid #ddd; background: white; font-weight: bold; cursor: pointer; font-size: 11px; transition: 0.2s; }
+        .question-numbers button.current { border: 3px solid #333 !important; transform: scale(1.1); z-index: 5; }
+        .question-numbers button.answered { background: var(--info) !important; color: white !important; border: none; }
+        .question-numbers button.visited-empty { background: var(--warning) !important; color: white !important; border: none; }
+
+        /* Analiz Modu Alttaki Buton Renkleri */
+        .num-correct { background-color: var(--success) !important; color: white !important; border: none; }
+        .num-wrong { background-color: var(--danger) !important; color: white !important; border: none; }
+
+        /* SONUÇ PANELİ VE GRAFİK */
+        .result-card { text-align: center; padding: 20px; }
+        .chart-container { position: relative; width: 200px; height: 200px; margin: 0 auto 20px; }
+        .donut-svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+        .donut-ring { fill: transparent; stroke: #f1f2f6; stroke-width: 4; }
+        .donut-segment { fill: transparent; stroke-width: 4; stroke-linecap: round; transition: stroke-dasharray 1s ease; }
+        .chart-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .net-val { font-size: 42px; font-weight: 900; color: var(--primary); display: block; }
+        
+        .score-display { background: linear-gradient(45deg, #1e3c72, #3498db); color: white; padding: 15px 30px; border-radius: 15px; display: inline-block; margin-bottom: 30px; box-shadow: 0 10px 20px rgba(52,152,219,0.4); }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 30px; }
+        .stat-box { padding: 15px; border-radius: 12px; color: white; font-weight: bold; }
+        .stat-box.true { background: var(--success); }
+        .stat-box.false { background: var(--danger); }
+        .stat-box.null { background: var(--warning); }
+
+        .nav-group { display: flex; gap: 10px; justify-content: space-between; margin-top: 30px; }
+        .btn { padding: 14px 28px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; transition: 0.3s; }
+        .btn-prev { background: #95a5a6; color: white; flex: 1; }
+        .btn-next { background: var(--primary); color: white; flex: 2; }
+        .btn-finish { background: var(--danger) !important; color: white; flex: 1; }
+
+        .monitoring-panel { position: fixed; top: 20px; right: 20px; background: white; padding: 15px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); width: 180px; font-size: 13px; z-index: 100; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 9999; backdrop-filter: blur(5px); }
+        .modal-content { background: white; padding: 40px; border-radius: 20px; text-align: center; width: 90%; max-width: 400px; }
+        
+        .video-wrapper { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 15px; margin: 20px 0; display: none; background: #000; }
+        .video-wrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .btn-video { background: #ff0000; color: white; padding: 10px 20px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: none; font-weight: bold; margin-bottom: 15px; width: 100%; justify-content: center; }
+
+        @media (max-width: 600px) { .monitoring-panel { display: none; } .stats-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="modal-overlay" id="finishModal">
+    <div class="modal-content">
+        <h2 style="color:var(--danger)">Sınavı Bitir?</h2>
+        <p id="modalMsg"></p>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-prev" onclick="closeModal()">DÖN</button>
+            <button class="btn btn-finish" onclick="forceFinish()">BİTİR</button>
+        </div>
+    </div>
+</div>
+
+<div class="monitoring-panel" id="monitor">
+    <b style="color:var(--primary); display:block; margin-bottom:10px; text-align:center;">CANLI DURUM</b>
+    <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span>Saat:</span><span id="clk">00:00</span></div>
+    <div style="display:flex; justify-content:space-between;"><span>Kalan Sn:</span><span id="sqt" style="color:red; font-weight:bold;">30</span></div>
+</div>
+
+<div class="exam-container" id="mainBox">
+    <div id="startScreen" style="text-align:center; padding:40px;">
+        <h1 class="title">YKS Akıllı Panel v7</h1>
+        <p style="color:#666">Donut Grafik & Renkli Soru Takibi</p>
+        <div style="display:flex; gap:15px; justify-content:center; margin-top:30px;">
+            <button class="btn" onclick="init('exam')" style="background:var(--primary); color:white; flex:1">SINAV MODU</button>
+            <button class="btn" onclick="init('learning')" style="background:var(--success); color:white; flex:1">ÖĞRENME MODU</button>
+        </div>
+    </div>
+
+    <div id="examInterface" style="display:none">
+        <div class="header">
+            <div class="title" id="modeTxt">YKS SINAVI</div>
+            <div class="timer" id="tBox">⏱ <span id="qClock">30</span></div>
+        </div>
+        <div class="progress-bar"><div class="progress" id="pBar"></div></div>
+        
+        <div id="quiz">
+            <div class="question" id="qText"></div>
+            <div id="qImgArea"></div>
+            <div id="videoContainer"></div>
+            <div class="video-wrapper" id="vFrame"></div>
+
+            <div class="options" id="optList"></div>
+            <div class="explanation-box" id="eT"></div>
+            
+            <div class="nav-group">
+                <button class="btn btn-prev" onclick="move(-1)">GERİ</button>
+                <button class="btn btn-next" onclick="move(1)">İLERİ</button>
+                <button class="btn btn-finish" id="finishBtn" onclick="preFinish()">BİTİR</button>
+                <button class="btn btn-next" id="exitBtn" style="display:none; background:var(--danger)" onclick="location.reload()">ÇIK</button>
+            </div>
+        </div>
+        <div class="question-numbers" id="numList"></div>
+    </div>
+    <div id="resultArea" style="display:none"></div>
+</div>
+
+<script>
+    const questions = [
+        { 
+            q: "Soru 1: Bu cümlenin öğeleri hangisinde doğrudur?", 
+            options: ["Özne-Yüklem", "Zarf-Özne-Yüklem", "Nesne-Yüklem", "Dolaylı Tümleç-Yüklem"], 
+            correct: 1, 
+            exp: "Cümlede zaman bildiren ifade zarf tümlecidir.",
+            img: "https://via.placeholder.com/600x200/1e3c72/ffffff?text=TURKCE+SORU+GÖRSELİ",
+            vId: "dQw4w9WgXcQ"
+        },
+        { 
+            q: "Soru 2: Aşağıdaki denklemin köklerini bulunuz.", 
+            options: ["{1,2}", "{-1,5}", "{0,3}", "{2,4}"], 
+            correct: 0, 
+            exp: "Diskriminant yöntemi ile kökler 1 ve 2 bulunur.",
+            img: "https://via.placeholder.com/600x200/2ecc71/ffffff?text=MATEMATIK+DENKLEM+GÖRSELİ",
+            vId: "8v_D9999_88"
+        }
+    ];
+
+    while(questions.length < 50) { questions.push({...questions[questions.length%2], q: `(Soru ${questions.length+1}) ` + questions[0].q}); }
+
+    let current = 0, timer, timeLeft = 30, mode = 'exam', isFinished = false;
+    let answers = Array(50).fill(null), visited = Array(50).fill(false);
+
+    setInterval(() => { document.getElementById('clk').innerText = new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}); }, 1000);
+
+    function init(m) {
+        mode = m;
+        document.getElementById('startScreen').style.display = 'none';
+        document.getElementById('examInterface').style.display = 'block';
+        if(mode === 'learning') document.getElementById('tBox').style.display = 'none';
+        renderNums(); load();
+    }
+
+    function load(idx = current) {
+        current = idx;
+        visited[current] = true;
+        const q = questions[current];
+        const showAnalysis = isFinished || (mode === 'learning' && answers[current] !== null);
+
+        document.getElementById('qText').innerHTML = q.q;
+        document.getElementById('qImgArea').innerHTML = q.img ? `<img src="${q.img}" class="q-media">` : '';
+        
+        const vBtnArea = document.getElementById('videoContainer');
+        document.getElementById('vFrame').style.display = 'none';
+        
+        if(q.vId && showAnalysis) {
+            vBtnArea.innerHTML = `<button class="btn-video" onclick="showVideo('${q.vId}')">🎥 Çözüm Videosunu İzle</button>`;
+        } else vBtnArea.innerHTML = '';
+
+        const opts = document.getElementById('optList');
+        opts.innerHTML = '';
+        document.getElementById('eT').style.display = 'none';
+
+        q.options.forEach((o, i) => {
+            let cls = '';
+            if(showAnalysis) {
+                if(i === q.correct) cls = 'correct-opt';
+                else if(i === answers[current]) cls = 'wrong-opt';
+            }
+            const checked = answers[current] === i ? 'checked' : '';
+            const disabled = showAnalysis ? 'disabled' : '';
+            opts.innerHTML += `<label class="${cls}"><input type="radio" name="o" onchange="save(${i})" ${checked} ${disabled}> ${String.fromCharCode(65+i)}) ${o}</label>`;
+        });
+
+        if(showAnalysis) {
+            document.getElementById('eT').innerHTML = `💡 <b>Çözüm Analizi:</b><br>${q.exp}`;
+            document.getElementById('eT').style.display = 'block';
+        }
+
+        updateUI();
+        if(mode === 'exam' && !isFinished) startTimer();
+    }
+
+    function save(val) { 
+        answers[current] = val; 
+        if(mode === 'learning') load(); 
+        else updateUI(); 
+    }
+
+    function updateUI() {
+        document.getElementById('pBar').style.width = ((current+1)/50*100) + '%';
+        for(let i=0; i<50; i++) {
+            const btn = document.getElementById('bn-'+i);
+            if(!btn) continue;
+
+            btn.className = '';
+            if(i === current) btn.classList.add('current');
+
+            if(isFinished) {
+                // Sınav bitti renkleri
+                if(answers[i] === null) btn.style.background = "#ddd";
+                else if(answers[i] === questions[i].correct) btn.classList.add('num-correct');
+                else btn.classList.add('num-wrong');
+            } else {
+                // Sınav anı renkleri (İstediğin Mantık)
+                if(answers[i] !== null) btn.classList.add('answered'); // Mavi
+                else if(visited[i]) btn.classList.add('visited-empty'); // Turuncu
+            }
+            
+            let char = answers[i] !== null ? ["A","B","C","D"][answers[i]] : (visited[i] ? "?" : "");
+            btn.innerHTML = `${i+1}<br><small>${char}</small>`;
+        }
+    }
+
+    function startTimer() {
+        clearInterval(timer); timeLeft = 30;
+        document.getElementById('qClock').innerText = timeLeft;
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('qClock').innerText = timeLeft;
+            document.getElementById('sqt').innerText = timeLeft;
+            if(timeLeft <= 0) move(1);
+        }, 1000);
+    }
+
+    function showVideo(id) {
+        const f = document.getElementById('vFrame');
+        f.style.display = 'block';
+        f.innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    }
+
+    function move(dir) { if(current + dir >= 0 && current + dir < 50) load(current + dir); }
+
+    function renderNums() {
+        const list = document.getElementById('numList');
+        list.innerHTML = '';
+        for(let i=0; i<50; i++) {
+            const b = document.createElement('button');
+            b.id = 'bn-'+i; b.onclick = () => load(i);
+            list.appendChild(b);
+        }
+    }
+
+    function preFinish() { 
+        const empty = answers.filter(a => a === null).length;
+        document.getElementById('modalMsg').innerText = `${empty} boşunuz var. Bitirilsin mi?`;
+        document.getElementById('finishModal').style.display = 'flex'; 
+    }
+    
+    function closeModal() { document.getElementById('finishModal').style.display = 'none'; }
+
+    function forceFinish() {
+        isFinished = true; closeModal(); clearInterval(timer);
+        document.getElementById('examInterface').style.display = 'none';
+        document.getElementById('monitor').style.display = 'none';
+        
+        let c = 0, w = 0, e = 0;
+        answers.forEach((a, i) => {
+            if(a === null) e++;
+            else if(a === questions[i].correct) c++;
+            else w++;
+        });
+
+        const net = (c - (w * 0.25)).toFixed(2);
+        const score = (100 + (parseFloat(net) * 5.5)).toFixed(2);
+        const cPer = (c / 50) * 100;
+        const wPer = (w / 50) * 100;
+
+        document.getElementById('resultArea').style.display = 'block';
+        document.getElementById('resultArea').innerHTML = `
+            <div class="result-card">
+                <h1 style="color:var(--primary)">Sınav Karne Analizi</h1>
+                <div class="score-display"><small>Tahmini Puan</small><br><strong>${score} Puan</strong></div>
+                
+                <div class="chart-container">
+                    <svg class="donut-svg" viewBox="0 0 42 42">
+                        <circle class="donut-ring" cx="21" cy="21" r="15.915"></circle>
+                        <circle class="donut-segment" cx="21" cy="21" r="15.915" stroke="var(--success)" stroke-dasharray="${cPer} ${100-cPer}"></circle>
+                        <circle class="donut-segment" cx="21" cy="21" r="15.915" stroke="var(--danger)" stroke-dasharray="${wPer} ${100-wPer}" stroke-dashoffset="-${cPer}"></circle>
+                    </svg>
+                    <div class="chart-center"><span class="net-val">${net}</span><small>NET</small></div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box true">DOĞRU: ${c}</div>
+                    <div class="stat-box false">YANLIŞ: ${w}</div>
+                    <div class="stat-box null">BOŞ: ${e}</div>
+                </div>
+                <button class="btn btn-next" style="width:100%; margin-bottom:10px;" onclick="reviewSolutions()">ÇÖZÜMLERİ VE VİDEOLARI İNCELE</button>
+                <button class="btn" style="background:#eee; color:#333; width:100%" onclick="location.reload()">YENİDEN BAŞLA</button>
+            </div>
+        `;
+    }
+
+    function reviewSolutions() {
+        document.getElementById('resultArea').style.display = 'none';
+        document.getElementById('examInterface').style.display = 'block';
+        document.getElementById('finishBtn').style.display = 'none';
+        document.getElementById('exitBtn').style.display = 'block';
+        document.getElementById('tBox').style.display = 'none';
+        current = 0; load();
+    }
+</script>
+</body>
+</html>
